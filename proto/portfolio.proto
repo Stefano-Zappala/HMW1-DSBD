@@ -1,0 +1,37 @@
+
+syntax = "proto3";  //regole di Protobuf3
+package portfolio;
+
+
+service Portfolio 
+{
+  rpc ApplyOrder (ApplyOrderRequest) returns (ApplyOrderReply); // metodo 
+}
+
+
+// richiesta ordine
+message ApplyOrderRequest  
+{
+  string order_id = 1;
+
+  string email = 2;
+  string symbol = 3;
+  string side = 4;
+  int32 quantity = 5;
+
+  double price = 6;
+  string price_date = 7;
+}
+
+//risposta ordine
+message ApplyOrderReply 
+{
+
+  bool accepted = 1;
+  string message = 2;
+  double cash = 3;  //saldo resituito
+  string positions_json = 4; //indicatore posizioni possedute
+
+  double applied_price = 5; //prezo per unita 
+  string price_date = 6;
+}
