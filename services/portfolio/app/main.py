@@ -10,7 +10,7 @@ from .grpc_service import grpc_ready, start_grpc
 
 USERS = os.getenv("USERS_URL", "http://users:8000")
 app = FastAPI(title="Portfolio service")
-app.add_event_handler("startup", start_grpc) #avvio grpc prendendolo dal file grpc
+app.add_event_handler("startup", start_grpc) #avvio grpc prendendolo dal file grpc_service.py
 
 class Open(BaseModel):
     email: str
@@ -56,7 +56,7 @@ def open_portfolio(x: Open):
             "INSERT OR IGNORE INTO portfolios VALUES (?, 10000)",
             (email,),
         )
-        p, pos = snapshot(c, email)
+        p, pos = snapshot(c, email)  #legge saldo e posizioni da database.py
 
     return {"email": email, "cash": p["cash"], "positions": pos}
 
