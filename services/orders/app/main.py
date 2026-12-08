@@ -27,7 +27,7 @@ def get_with_retry(client, url, attempts=3, timeout=4):
     for attempt in range(attempts):
         try:
             return client.get(url, timeout=timeout) #invio richiesta 
-        except httpx.TransportError:
+        except httpx.TransportError: #ritento
             if attempt == attempts - 1:
                 raise
             time.sleep(0.2 * (2 ** attempt))
@@ -81,8 +81,11 @@ def create_order(o:Order):
             
             quote=get_with_retry(h,f"{MARKET}/prices/{symbol}/latest")
     except httpx.HTTPError: raise HTTPException(503,"Servizio dipendente non raggiungibile")
-    if quote.status_code!=200: raise HTTPException(409,"Prezzo non disponibile")
-    p=quote.json() #lettura risposta
+        
+    if quote.status_code == 404:  raise HTTPException(409, "Prezzo non disponibile")
+    if quote.status_code != 200:  raise HTTPException(503, "Servizio prezzi temporaneamente non disponibile")
+
+    p = quote.json()  # Leggo il prezzo e la data dalla risposta.
 
 
     #INVIO ORDINE
