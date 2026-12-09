@@ -1,0 +1,95 @@
+x-healthcheck: &service-healthcheck
+  test:
+    - CMD
+    - python
+    - -c
+    - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"
+  interval: 5s
+  timeout: 3s
+  retries: 5
+  start_period: 10s
+
+services:
+  users:
+    build:
+      context: .
+      args:
+        SERVICE_DIR: services/users
+    ports:
+      - "127.0.0.1:8001:8000"
+    environment:
+      DATABASE_PATH: /data/users.db
+    volumes:
+      - users-data:/data
+    healthcheck: *service-healthcheck
+    networks:
+      - paper-trading
+
+  market-data:
+    build:
+      context: .
+      args:
+        SERVICE_DIR: services/market
+    ports:
+      - "127.0.0.1:8002:8000"
+    environment:
+      DATABASE_PATH: /data/market_data.db
+    volumes:
+      - market-data:/data
+    healthcheck: *service-healthcheck
+    networks:
+      - paper-trading
+
+  portfolio:
+    build:
+      context: .
+      args:
+        SERVICE_DIR: services/portfolio
+    ports:
+      - "127.0.0.1:8003:8000"
+    environment:
+      DATABASE_PATH: /data/portfolio.db
+      USERS_URL: http://users:8000
+      GRPC_PORT: "50051"
+    volumes:
+      - portfolio-data:/data
+    healthcheck: *service-healthcheck
+    depends_on:
+      users:
+        condition: service_healthy
+    networks:
+      - paper-trading
+
+  orders:
+    build:
+      context: .
+      args:
+        SERVICE_DIR: services/orders
+    ports:
+      - "127.0.0.1:8004:8000"
+    environment:
+      DATABASE_PATH: /data/orders.db
+      USERS_URL: http://users:8000
+      MARKET_DATA_URL: http://market-data:8000
+      PORTFOLIO_GRPC: portfolio:50051
+    volumes:
+      - orders-data:/data
+    healthcheck: *service-healthcheck
+    depends_on:
+      users:
+        condition: service_healthy
+      market-data:
+        condition: service_healthy
+      portfolio:
+        condition: service_healthy
+    networks:
+      - paper-trading
+
+volumes:
+  users-data:
+  market-data:
+  portfolio-data:
+  orders-data:
+
+networks:
+  paper-trading:
