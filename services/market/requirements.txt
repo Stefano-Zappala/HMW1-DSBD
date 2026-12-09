@@ -1,6 +1,7 @@
 # Framework API e server web.
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
-
-grpcio==1.68.1 # gRPC parla con portfolio;
-httpx==0.28.1 #permette lo scambio info chiamate 
+# Recupero dei dati finanziari da Yahoo Finance.
+yfinance==1.8.0
+# Pianificazione dell'aggiornamento automatico giornaliero.
+APScheduler==3.11.3
