@@ -1,0 +1,125 @@
+:root {
+  color-scheme: light;
+  --bg: #f5f6f7;
+  --panel: #ffffff;
+  --panel2: #fbfbfc;
+  --line: #e4e6e9;
+  --muted: #737982;
+  --green: #e87522;
+  --green-dark: #fff1e5;
+  --red: #c94f45;
+  color: #26292e;
+  background: var(--bg);
+}
+
+body {
+  color: #26292e;
+  background: #f5f6f7;
+}
+
+.sidebar {
+  background: #fff;
+  border-color: #e5e7ea;
+  box-shadow: 2px 0 12px #252a3108;
+}
+.brand { color: #25292e; }
+.brand-light { color: #737982; }
+.brand-mark { background: #ed7b2b; color: #fff; }
+.nav-label, .eyebrow { color: #818790; }
+.nav-item { color: #59616a; }
+.nav-item:hover { background: #f7f7f8; color: #25292e; }
+.nav-item.active { background: #fff1e5; color: #d96616; }
+.sidebar-bottom { border-color: #e5e7ea; color: #424850; }
+.sidebar-bottom small { color: #858b93; }
+.connection-dot { background: #e87522; box-shadow: 0 0 10px #e8752240; }
+
+.main-area { color: #292d32; }
+.topbar { border-color: #e5e7ea; }
+.topbar h1, .welcome-row h2, .panel-heading h3 { color: #24282d; }
+.welcome-row .eyebrow { color: #d96d1c; }
+.welcome-row p { color: #727982; }
+.account-form label { color: #737982; }
+input {
+  color: #292d32;
+  background: #fff;
+  border-color: #d9dde1;
+}
+input::placeholder { color: #a1a6ad; }
+input:focus { border-color: #e87522; box-shadow: 0 0 0 3px #e8752218; }
+
+.button {
+  border-color: #e87522;
+  background: #e87522;
+  color: #fff;
+}
+.button:hover { background: #d96616; }
+.button-outline { background: #fff; color: #454b52; border-color: #d8dce0; }
+.button-outline:hover { border-color: #e87522; color: #d96616; background: #fff8f2; }
+.text-button { color: #d96d1c; }
+.icon-button { background: #fff6ef; color: #d96d1c; border-color: #f1d3bd; }
+
+.stat-card, .panel {
+  color: #292d32;
+  background: #fff;
+  border-color: #e4e6e9;
+  box-shadow: 0 3px 12px #20283308;
+}
+.stat-primary {
+  background: linear-gradient(135deg, #fff8f2, #fff);
+  border-color: #f0d4c0;
+}
+.stat-top { color: #69717a; }
+.stat-symbol, .stat-symbol.muted { color: #e87522; }
+.stat-card > strong { color: #25292e; }
+.stat-card > small { color: #858b93; }
+
+th { color: #747b84; border-color: #e8eaed; }
+td { color: #41474e; border-color: #eceef0; }
+.empty-cell, .empty-state { color: #888e96; }
+.ticker-badge { background: #fff0e3; color: #d96616; }
+.ticker-name { color: #292d32; }
+.ticker-sub { color: #858b93; }
+.positive { color: #4a8b54; }
+.negative { color: #c94f45; }
+.watch-row { border-color: #eceef0; }
+.watch-price { color: #343a40; }
+.watch-price small { color: #858b93; }
+.count-pill { border-color: #f0d4c0; background: #fff5ec; color: #ce651b; }
+
+.notice { border-color: #f0d4c0; background: #fff5ec; color: #824214; }
+.notice.error { border-color: #edc9c6; background: #fff0ef; color: #9d3831; }
+.helper-text { color: #818790; }
+.side-toggle { background: #f2f3f4; }
+.side-option { color: #747b84; }
+.side-option.selected { background: #fff0e3; color: #d96616; }
+.side-option[data-side="SELL"].selected { background: #fff0ef; color: #b64a42; }
+.order-summary { background: #f8f9fa; border-color: #e5e7ea; }
+.order-summary span { color: #747b84; }
+.order-summary strong { color: #292d32; }
+.trade-note p { color: #6f7780; }
+.note-icon { border-color: #f0c6a5; color: #d96616; }
+.note-rule { background: #e6e8eb; }
+.note-line span { color: #747b84; }
+.note-line strong { color: #3b4147; }
+.status-pill { background: #fff0e3; color: #c95e12; }
+.status-pill.rejected { background: #fff0ef; color: #b64a42; }
+.side-label.sell { color: #b64a42; }
+.side-label.buy { color: #c95e12; }
+.footer { border-color: #e5e7ea; color: #858b93; }
+.footer-dot { color: #e87522; }
+
+.trace-event { background: #fff; border-color: #e4e6e9; color: #292d32; }
+.trace-event:hover, .trace-event.selected { border-color: #e87522; background: #fff7f0; }
+.trace-event small, .trace-block-heading p, .trace-muted, .trace-disclaimer { color: #747b84; }
+.trace-heading { border-color: #e6e8eb; }
+.trace-heading h3, .trace-placeholder h3, .trace-block-heading h4 { color: #292d32; }
+.trace-number { background: #fff0e3; color: #d96616; }
+.trace-api-call { background: #fbfbfc; border-color: #e4e6e9; }
+.trace-section-title > span:first-child { background: #fff0e3; color: #c95e12; }
+.trace-section-title code { color: #424850; }
+.trace-status { color: #747b84; }
+.trace-code-grid pre, .trace-handler { background: #f5f6f7; border-color: #e3e6e9; color: #39434b; }
+
+@media (max-width: 760px) {
+  .sidebar { background: #ffffffed; border-bottom-color: #e5e7ea; }
+}

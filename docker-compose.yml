@@ -85,6 +85,24 @@ services:
     networks:
       - paper-trading
 
+  # DASHBOARD: Nginx serve la pagina e inoltra le richieste alle API ===========
+  web:
+    build:
+      context: ./frontend
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      users:
+        condition: service_healthy
+      market-data:
+        condition: service_healthy
+      portfolio:
+        condition: service_healthy
+      orders:
+        condition: service_healthy
+    networks:
+      - paper-trading
+
 volumes:
   users-data:
   market-data:

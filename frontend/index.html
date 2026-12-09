@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f7f8" />
+    <title>HMW1-DSBD</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/trace.css" />
+    <link rel="stylesheet" href="/light-theme.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#dashboard" aria-label="HMW1-DSBD — Panoramica">
+          <span class="brand-mark" aria-hidden="true">H</span>
+          <span>HMW1-DSBD</span>
+        </a>
+        <div class="nav-label">Workspace</div>
+        <nav class="main-nav" aria-label="Navigazione principale">
+          <button class="nav-item active" data-view="dashboard"><span class="nav-icon">⌂</span> Panoramica</button>
+          <button class="nav-item" data-view="market"><span class="nav-icon">⌁</span> Mercato</button>
+          <button class="nav-item" data-view="trade"><span class="nav-icon">↗</span> Nuovo ordine</button>
+          <button class="nav-item" data-view="history"><span class="nav-icon">◷</span> Storico ordini</button>
+          <button class="nav-item" data-view="database"><span class="nav-icon" aria-hidden="true">▤</span> Database</button>
+          <button class="nav-item" data-view="trace"><span class="nav-icon">⌘</span> Tracciamento</button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="connection-dot"></div>
+          <div><strong>Paper trading</strong><small>Ambiente simulato</small></div>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <div class="topbar-heading"><span class="eyebrow">IL TUO SPAZIO</span><h1 id="page-title">Panoramica</h1></div>
+          <form id="account-form" class="account-form">
+            <label for="email-input">Account</label>
+            <input id="email-input" type="email" placeholder="la-tua@email.it" required />
+            <button class="button button-small" type="submit">Collega</button>
+          </form>
+        </header>
+
+        <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+        <section class="view active" id="view-dashboard">
+          <div class="welcome-row">
+            <div><span class="eyebrow">IL TUO PORTAFOGLIO</span><h2 id="welcome-title">Benvenuto</h2><p>Una panoramica chiara delle tue operazioni simulate.</p></div>
+            <button class="button" data-open-view="trade">＋ Nuovo ordine</button>
+          </div>
+          <div class="stat-grid">
+            <article class="stat-card stat-primary"><div class="stat-top"><span>Patrimonio totale</span><span class="stat-symbol">↗</span></div><strong id="total-value">—</strong><small>Liquidità + valore delle posizioni</small></article>
+            <article class="stat-card"><div class="stat-top"><span>Liquidità disponibile</span><span class="stat-symbol muted">◈</span></div><strong id="cash-value">—</strong><small>Saldo utilizzabile per gli acquisti</small></article>
+            <article class="stat-card"><div class="stat-top"><span>Titoli in portafoglio</span><span class="stat-symbol muted">▤</span></div><strong id="positions-count">—</strong><small>Simboli con quantità positiva</small></article>
+          </div>
+          <div class="content-grid">
+            <article class="panel positions-panel">
+              <div class="panel-heading"><div><span class="eyebrow">INVESTIMENTI</span><h3>Le tue posizioni</h3></div><button class="text-button" data-open-view="market">Vai al mercato <span>→</span></button></div>
+              <div class="table-wrap"><table><thead><tr><th>Titolo</th><th>Quantità</th><th>Ultimo prezzo</th><th>Valore</th></tr></thead><tbody id="positions-body"><tr><td colspan="4" class="empty-cell">Collega un account per visualizzare il portafoglio.</td></tr></tbody></table></div>
+            </article>
+            <article class="panel watch-panel">
+              <div class="panel-heading"><div><span class="eyebrow">SEGUI</span><h3>Watchlist</h3></div><button class="icon-button" data-open-view="market" aria-label="Apri mercato">↗</button></div>
+              <div id="dashboard-watchlist" class="watch-list"><div class="empty-state">I titoli seguiti appariranno qui.</div></div>
+              <button class="button button-outline button-wide" data-open-view="market">Gestisci watchlist</button>
+            </article>
+          </div>
+          <article class="panel recent-panel">
+            <div class="panel-heading"><div><span class="eyebrow">ATTIVITÀ</span><h3>Ordini recenti</h3></div><button class="text-button" data-open-view="history">Tutti gli ordini <span>→</span></button></div>
+            <div class="table-wrap"><table><thead><tr><th>Ordine</th><th>Titolo</th><th>Operazione</th><th>Quantità</th><th>Stato</th></tr></thead><tbody id="recent-orders-body"><tr><td colspan="5" class="empty-cell">Nessun ordine da mostrare.</td></tr></tbody></table></div>
+          </article>
+        </section>
+
+        <section class="view" id="view-market">
+          <div class="welcome-row"><div><span class="eyebrow">DATI DI MERCATO</span><h2>Mercato e watchlist</h2><p>Aggiungi un simbolo per scaricare i prezzi recenti da Yahoo Finance.</p></div></div>
+          <article class="panel add-symbol-panel"><form id="watch-form" class="watch-form"><div class="field grow"><label for="symbol-input">Simbolo azionario</label><input id="symbol-input" maxlength="12" placeholder="Es. AAPL" required /></div><button class="button" type="submit">＋ Aggiungi alla watchlist</button><button class="button button-outline" id="refresh-watchlist" type="button">Aggiorna prezzi</button></form><p class="helper-text">Il primo caricamento può richiedere qualche secondo mentre vengono scaricati i dati.</p></article>
+          <article class="panel recent-panel"><div class="panel-heading"><div><span class="eyebrow">I TUOI TITOLI</span><h3>Watchlist</h3></div><span class="count-pill" id="watch-count">0 titoli</span></div><div class="table-wrap"><table><thead><tr><th>Titolo</th><th>Ultima chiusura</th><th>Data prezzo</th><th></th></tr></thead><tbody id="market-body"><tr><td colspan="4" class="empty-cell">Collega un account e aggiungi un simbolo.</td></tr></tbody></table></div></article>
+          <article class="panel recent-panel">
+            <div class="panel-heading"><h3>Titoli da esplorare</h3></div>
+            <div class="table-wrap">
+              <table aria-label="Titoli da esplorare">
+                <thead><tr><th scope="col">Nome</th><th scope="col">Simbolo</th><th scope="col">Watchlist</th></tr></thead>
+                <tbody id="featured-stocks-body"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section class="view" id="view-trade">
+          <div class="welcome-row"><div><span class="eyebrow">PAPER TRADING</span><h2>Inserisci un ordine</h2><p>Compra o vendi titoli usando il saldo simulato del portafoglio.</p></div></div>
+          <div class="trade-layout">
+            <article class="panel trade-panel"><form id="order-form">
+              <div class="side-toggle"><button type="button" class="side-option selected" data-side="BUY">Compra</button><button type="button" class="side-option" data-side="SELL">Vendi</button></div>
+              <div class="field"><label for="order-symbol">Titolo</label><input id="order-symbol" maxlength="12" placeholder="AAPL" required /><span class="helper-text">Il titolo deve essere presente nella watchlist e avere un prezzo disponibile.</span></div>
+              <div class="field"><label for="order-quantity">Quantità</label><input id="order-quantity" type="number" min="1" step="1" value="1" required /></div>
+              <div class="order-summary"><div><span>Prezzo corrente</span><strong id="quote-preview">—</strong></div><div><span>Importo stimato</span><strong id="amount-preview">—</strong></div></div>
+              <button class="button button-wide" id="submit-order" type="submit">Conferma acquisto</button>
+              <p class="helper-text">Ordine simulato: non viene eseguito alcun pagamento reale.</p>
+            </form></article>
+            <aside class="panel trade-note"><div class="note-icon">i</div><h3>Come funziona</h3><p>Il servizio usa l’ultima chiusura disponibile per calcolare l’ordine. Gli ordini rifiutati, ad esempio per saldo o quantità insufficienti, vengono mostrati nello storico.</p><div class="note-rule"></div><div class="note-line"><span>Mercato</span><strong>Yahoo Finance</strong></div><div class="note-line"><span>Valuta dati</span><strong>USD</strong></div></aside>
+          </div>
+        </section>
+
+        <section class="view" id="view-history">
+          <div class="welcome-row"><div><span class="eyebrow">REGISTRO OPERAZIONI</span><h2>Storico ordini</h2><p>Consulta gli acquisti e le vendite inviati dal tuo account.</p></div><button class="button button-outline" id="reload-history" type="button">⟳ Aggiorna</button></div>
+          <article class="panel"><div class="table-wrap"><table><thead><tr><th>Data</th><th>ID ordine</th><th>Titolo</th><th>Operazione</th><th>Quantità</th><th>Prezzo</th><th>Stato</th></tr></thead><tbody id="history-body"><tr><td colspan="7" class="empty-cell">Collega un account per vedere lo storico.</td></tr></tbody></table></div></article>
+        </section>
+
+        <section class="view" id="view-database">
+          <div class="welcome-row">
+            <div>
+              <h2>Database</h2>
+              <p>Seleziona un utente per consultarne i dati salvati.</p>
+            </div>
+            <button class="button button-outline" id="reload-database" type="button">⟳ Aggiorna</button>
+          </div>
+          <div class="field">
+            <label for="database-user">Utenti registrati</label>
+            <select id="database-user" disabled>
+              <option value="">Caricamento utenti…</option>
+            </select>
+          </div>
+          <p id="database-status" class="helper-text" role="status">Seleziona un utente per consultare i dati.</p>
+          <div id="database-tables"></div>
+        </section>
+
+        <section class="view" id="view-trace">
+          <div class="welcome-row"><div><span class="eyebrow">OSSERVABILITÀ DIDATTICA</span><h2>Tracciamento operazioni</h2><p>Vedi la richiesta API, il codice backend coinvolto e i dati prima e dopo l’operazione.</p></div><button class="button button-outline" id="clear-traces" type="button">Svuota registro</button></div>
+          <div class="trace-layout">
+            <article class="panel trace-list-panel"><div class="panel-heading"><div><span class="eyebrow">SESSIONE CORRENTE</span><h3>Operazioni</h3></div><span class="count-pill" id="trace-count">0</span></div><div id="trace-list" class="trace-list"><div class="empty-state">Le operazioni che esegui appariranno qui.</div></div></article>
+            <div id="trace-detail" class="trace-detail"><article class="panel trace-placeholder"><div class="note-icon">⌘</div><h3>Dettaglio operazione</h3><p>Seleziona un’operazione dal registro. Dopo aver effettuato un ordine o modificato la watchlist, qui vedrai le chiamate e i dati coinvolti.</p></article></div>
+          </div>
+          <p class="trace-disclaimer">La sezione mostra i dati restituiti dai servizi e il flusso API. Non interroga direttamente SQLite e non modifica il codice sorgente mentre l’app è in esecuzione.</p>
+        </section>
+
+        <footer class="footer"><span>HMW1-DSBD <span class="footer-dot">·</span> Stefano Maria Francesco Zappalà <span class="footer-dot">·</span> Matricola 1000100089</span><span id="footer-account">Nessun account collegato</span></footer>
+      </main>
+    </div>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

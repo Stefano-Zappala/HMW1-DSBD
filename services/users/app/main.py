@@ -45,6 +45,13 @@ def create_user(u:User):
 
 
 #GET==========================================================================================================
+@app.get("/users")
+def list_users():
+    # Elenco in sola lettura usato dalla sezione Database.
+    with connect() as c:
+        rows = c.execute("SELECT email FROM users ORDER BY email").fetchall()
+    return [dict(row) for row in rows]
+
 @app.get("/users/{email}")
 def get_user(email:str):
     # Restituisco 404 se l'utente cercato non è registrato.
