@@ -5,6 +5,9 @@ const API = {
   orders: "/api/orders",
   market: "/api/market",
 };
+
+
+
 const FEATURED_STOCKS = [
   ["AAPL", "Apple"],
   ["MSFT", "Microsoft"],
@@ -19,6 +22,9 @@ const FEATURED_STOCKS = [
 ];
 const STORAGE_KEY = "papertrade.email";
 const TRACE_KEY = "papertrade.traces";
+const PENDING_ORDERS_KEY = "papertrade.pendingOrders";
+let pendingOrders = {};
+try { pendingOrders = JSON.parse(sessionStorage.getItem(PENDING_ORDERS_KEY) || "{}"); } catch { pendingOrders = {}; }
 let savedTraces = [];
 try { savedTraces = JSON.parse(sessionStorage.getItem(TRACE_KEY) || "[]"); } catch { savedTraces = []; }
 const state = { email: localStorage.getItem(STORAGE_KEY) || "", portfolio: null, watchlist: [], quotes: {}, orders: [], traces: savedTraces, selectedTraceId: savedTraces[0]?.id || null, lastApiCall: null, side: "BUY", view: "dashboard" };
@@ -355,31 +361,49 @@ function updateOrderPreview() {
 }
 
 async function placeOrder(button) {
+  if (button.disabled) return;
   if (!state.email) return showNotice("Collega prima il tuo account.", "error");
   const symbol = el("order-symbol").value.trim().toUpperCase();
   const quantity = Number(el("order-quantity").value);
   const before = { portfolio: cloneData(state.portfolio), position_quantity: Number(state.portfolio?.positions?.[symbol] || 0), orders: cloneData(state.orders) };
   let apiCall = null;
   let orderResult = null;
-  if (!state.quotes[symbol]) {
-    const quote = await getQuote(symbol);
-    if (quote) { state.quotes[symbol] = quote; updateOrderPreview(); }
-    else return showNotice(`Non trovo un prezzo per ${symbol}. Aggiungilo prima alla watchlist.`, "error");
-  }
+  const order = { email: state.email, symbol, side: state.side, quantity };
+  const orderKey = JSON.stringify(order);
+  const pendingId = pendingOrders[orderKey];
   setBusy(button, true, "Invio ordine…");
   try {
-    const orderId = crypto.randomUUID();
-    orderResult = await api(API.orders, { method: "POST", body: JSON.stringify({ email: state.email, symbol, side: state.side, quantity, order_id: orderId }) });
+    if (!pendingId && !state.quotes[symbol]) {
+      const quote = await getQuote(symbol);
+      if (!quote) return showNotice(`Non trovo un prezzo per ${symbol}. Aggiungilo prima alla watchlist.`, "error");
+      state.quotes[symbol] = quote;
+      updateOrderPreview();
+    }
+    const orderId = pendingId || crypto.randomUUID();
+    pendingOrders[orderKey] = orderId;
+    sessionStorage.setItem(PENDING_ORDERS_KEY, JSON.stringify(pendingOrders));
+    orderResult = await api(API.orders, { method: "POST", body: JSON.stringify({ ...order, order_id: orderId }) });
+    delete pendingOrders[orderKey];
+    sessionStorage.setItem(PENDING_ORDERS_KEY, JSON.stringify(pendingOrders));
     apiCall = cloneData(state.lastApiCall);
     el("order-form").reset();
     el("order-quantity").value = "1";
-    await refreshAll();
-    recordOperation({ title: `${state.side === "BUY" ? "Ordine di acquisto" : "Ordine di vendita"} ${symbol}`, handler: "services/orders/app/main.py → create_order() → gRPC Portfolio.ApplyOrder()\nservices/portfolio/app/grpc_service.py → Portfolio.ApplyOrder()", tables: "orders, portfolios, positions, applied_orders", before, after: { portfolio: cloneData(state.portfolio), position_quantity: Number(state.portfolio?.positions?.[symbol] || 0), order: orderResult }, apiCalls: apiCall ? [apiCall] : [] });
-    showNotice(`${orderResult.message || "Ordine registrato"} · ID ${orderResult.order_id}`);
+    const refreshed = await refreshAll().then(() => true, () => false);
+    recordOperation({ title: `${order.side === "BUY" ? "Ordine di acquisto" : "Ordine di vendita"} ${symbol}`, handler: "services/orders/app/main.py → create_order() → gRPC Portfolio.ApplyOrder()\nservices/portfolio/app/grpc_service.py → Portfolio.ApplyOrder()", tables: "orders, portfolios, positions, applied_orders", before, after: { portfolio: cloneData(state.portfolio), position_quantity: Number(state.portfolio?.positions?.[symbol] || 0), order: orderResult }, apiCalls: apiCall ? [apiCall] : [] });
+    showNotice(`${orderResult.message || "Ordine registrato"} · ID ${orderResult.order_id}${refreshed ? "" : " · Aggiornamento dashboard non riuscito"}`);
   } catch (error) {
+    const orderId = pendingOrders[orderKey];
+    const uncertain = orderId && (pendingId || ![404, 409, 422].includes(error.status));
+    if (orderId && !uncertain) {
+      delete pendingOrders[orderKey];
+      sessionStorage.setItem(PENDING_ORDERS_KEY, JSON.stringify(pendingOrders));
+    }
+    apiCall ||= cloneData(state.lastApiCall);
     await refreshAll().catch(() => {});
     recordOperation({ title: "Ordine non completato", handler: "services/orders/app/main.py → create_order() → Portfolio.ApplyOrder()", tables: "orders, portfolios, positions, applied_orders", before, after: { portfolio: cloneData(state.portfolio), error: error.message }, apiCalls: apiCall ? [apiCall] : (state.lastApiCall ? [cloneData(state.lastApiCall)] : []) });
-    showNotice(`Ordine non completato: ${error.message}`, "error");
+    showNotice(uncertain
+      ? `Esito incerto · ID ${orderId}. Riprova con gli stessi dati.`
+      : `Ordine non completato: ${error.message}`, "error");
   }
   finally { setBusy(button, false); updateOrderPreview(); }
 }
