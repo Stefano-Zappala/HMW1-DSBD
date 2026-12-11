@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .database import connect, init, save_records
-from .price_sync import download_prices, refresh_watchlist
+from .price_sync import download_prices, market_price_dates, refresh_watchlist
 
 
 # CONFIGURAZIONE: creo l'app e lo scheduler in ora italiana ====================
@@ -93,9 +93,9 @@ def add_watch(item: Watch):
         return {"email": email, "symbol": symbol, "added": False, "history_rows": 0, "message": "Titolo già presente nella watchlist"}
 
     # Prima importo lo storico recente; se Yahoo non restituisce dati, segnalo l'errore.
-    today = date.today()
+    today, end = market_price_dates()
     try:
-        records = download_prices(symbol, today - timedelta(days=30), today)
+        records = download_prices(symbol, today - timedelta(days=30), end)
     except ValueError as exc:
         raise HTTPException(404, str(exc))
     except RuntimeError as exc:
@@ -138,6 +138,9 @@ def remove_watch(email: str, symbol: str):
 @app.post("/prices", status_code=201)
 def save_manual_price(p: Price):
     # Mantengo questa API per inserimenti manuali e prove senza chiamare Yahoo.
+    _, end = market_price_dates()
+    if p.price_date >= end:
+        raise HTTPException(422, "La quotazione deve riferirsi a una giornata di borsa conclusa")
     if p.high < max(p.open, p.close, p.low) or p.low > min(p.open, p.close, p.high):
         raise HTTPException(422, "Valori OHLC incoerenti")
     symbol = p.symbol.strip().upper()
@@ -150,16 +153,17 @@ def save_manual_price(p: Price):
 def fetch_symbol(symbol: str, days: int = Query(30, ge=1, le=365)):
     # Permetto al client di chiedere a mano lo storico di un titolo.
     symbol = symbol.strip().upper()
-    today = date.today()
+    today, end = market_price_dates()
+    start = today - timedelta(days=days)
     try:
-        records = download_prices(symbol, today - timedelta(days=days), today)
+        records = download_prices(symbol, start, end)
     except ValueError as exc:
         raise HTTPException(404, str(exc))
     except RuntimeError as exc:
         raise HTTPException(502, str(exc))
     count = save_records(records)
     return {"symbol": symbol, "source": "Yahoo Finance via yfinance", "rows_saved": count,
-            "from": (today - timedelta(days=days)).isoformat(), "through": records[-1][1]}
+            "from": start.isoformat(), "through": records[-1][1]}
 
 
 @app.post("/prices/refresh")
@@ -185,8 +189,12 @@ def sync_status():
 @app.get("/prices/{symbol}/latest")
 def latest(symbol: str):
     # Orders usa questo endpoint per ottenere il prezzo più recente disponibile.
+    _, end = market_price_dates()
     with connect() as c:
-        row = c.execute("SELECT * FROM prices WHERE symbol=? ORDER BY price_date DESC LIMIT 1", (symbol.upper(),)).fetchone()
+        row = c.execute(
+            "SELECT * FROM prices WHERE symbol=? AND price_date < ? ORDER BY price_date DESC LIMIT 1",
+            (symbol.upper(), end.isoformat()),
+        ).fetchone()
     if row is None:
         raise HTTPException(404, "Prezzo non disponibile")
     return dict(row)
@@ -195,31 +203,36 @@ def latest(symbol: str):
 @app.get("/prices/{symbol}/average")
 def average(symbol: str, days: int = Query(30, ge=1, le=365)):
     # Calcolo la media delle ultime N chiusure salvate.
+    _, end = market_price_dates()
     with connect() as c:
         row = c.execute(
-            "SELECT AVG(close) AS avg,COUNT(*) AS n FROM (SELECT close FROM prices WHERE symbol=? ORDER BY price_date DESC LIMIT ?)",
-            (symbol.upper(), days),
+            """SELECT AVG(close) AS avg, COUNT(*) AS n FROM (
+                SELECT close FROM prices WHERE symbol=? AND price_date < ?
+                ORDER BY price_date DESC LIMIT ?
+            )""",
+            (symbol.upper(), end.isoformat(), days),
         ).fetchone()
     if row["n"] == 0:
         raise HTTPException(404, "Prezzi non disponibili")
     return {"symbol": symbol.upper(), "observations": row["n"], "average_close": row["avg"]}
 
 
-# STORICO: restituisco ultima chiusura e media ===========================
+# STORICO: restituisco le quotazioni giornaliere ==========================
 
 @app.get("/prices/{symbol}/history")
 def history(symbol: str):
     symbol = symbol.strip().upper()
+    _, end = market_price_dates()
 
     with connect() as c:
         rows = c.execute(
             """
             SELECT symbol, price_date, open, high, low, close, volume
             FROM prices
-            WHERE symbol=?
+            WHERE symbol=? AND price_date < ?
             ORDER BY price_date
             """,
-            (symbol,),
+            (symbol, end.isoformat()),
         ).fetchall()
 
     if not rows:

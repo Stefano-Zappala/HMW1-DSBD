@@ -1,11 +1,21 @@
 # IMPORT: fonte delle quotazioni e funzioni SQLite ============================
 
 import math
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import yfinance as yf
 
 from .database import connect, save_records, save_sync_run
+
+
+def market_price_dates() -> tuple[date, date]:
+    # Uso la data di New York. La fine dell'intervallo è esclusiva.
+    now = datetime.now(ZoneInfo("America/New_York"))
+    today = now.date()
+    if now.time() < time(16, 15):
+        return today, today
+    return today, today + timedelta(days=1)
 
 
 # DOWNLOAD: leggo e valido le quotazioni giornaliere da Yahoo Finance =========
@@ -34,6 +44,9 @@ def download_prices(symbol: str, start: date, end: date) -> list[tuple]:
     records = []
     for timestamp, row in history.iterrows():
         try:
+            price_date = timestamp.date()
+            if not start <= price_date < end:
+                continue
             values = [float(row[name]) for name in ("Open", "High", "Low", "Close")]
             volume_value = row.get("Volume", 0)
             volume = 0 if volume_value is None or not math.isfinite(float(volume_value)) else int(volume_value)
@@ -43,7 +56,7 @@ def download_prices(symbol: str, start: date, end: date) -> list[tuple]:
             opened, high, low, close = values
             if high < max(opened, close, low) or low > min(opened, close, high):
                 continue
-            records.append((symbol, timestamp.date().isoformat(), opened, high, low, close, volume))
+            records.append((symbol, price_date.isoformat(), opened, high, low, close, volume))
         except (KeyError, TypeError, ValueError, OverflowError):
             continue
 
@@ -60,9 +73,9 @@ def refresh_watchlist():
     with connect() as c:
         symbols = [row["symbol"] for row in c.execute("SELECT DISTINCT symbol FROM watchlist ORDER BY symbol")]
 
-    today = date.today()
+    today, end = market_price_dates()
     # La finestra di 10 giorni recupera anche sedute perse per weekend/festività o un precedente errore.
-    start, end = today - timedelta(days=10), today + timedelta(days=1)
+    start = today - timedelta(days=10)
     details, succeeded = [], 0
     for symbol in symbols:
         # Un errore su un titolo non impedisce di aggiornare tutti gli altri.
