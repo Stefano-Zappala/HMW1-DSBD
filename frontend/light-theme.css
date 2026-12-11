@@ -123,3 +123,16 @@ td { color: #41474e; border-color: #eceef0; }
 @media (max-width: 760px) {
   .sidebar { background: #ffffffed; border-bottom-color: #e5e7ea; }
 }
+
+.price-history-form { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.price-history-form .field { flex: 1 1 160px; margin: 0; }
+.price-history-heading { align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+.price-history-actions { display: flex; align-items: center; gap: 12px; }
+.price-history-status { margin: 0 0 12px; }
+.price-history-status.price-history-error { color: var(--red); }
+.price-history-panel .table-wrap { max-height: 420px; overflow: auto; }
+.price-history-table thead th { position: sticky; top: 0; background: #fff; }
+.price-history-table th:not(:first-child),
+.price-history-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.price-history-panel:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.price-history-actions button:disabled { opacity: .55; cursor: wait; }

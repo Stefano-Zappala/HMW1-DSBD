@@ -30,6 +30,8 @@ try { savedTraces = JSON.parse(sessionStorage.getItem(TRACE_KEY) || "[]"); } cat
 const state = { email: localStorage.getItem(STORAGE_KEY) || "", portfolio: null, watchlist: [], quotes: {}, orders: [], traces: savedTraces, selectedTraceId: savedTraces[0]?.id || null, lastApiCall: null, side: "BUY", view: "dashboard" };
 const currency = new Intl.NumberFormat("it-IT", { style: "currency", currency: "USD" });
 const dateFormat = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium" });
+const volumeFormat = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0 });
+const priceHistory = { symbol: "", requestId: 0 };
 
 const el = (id) => document.getElementById(id);
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
@@ -173,6 +175,7 @@ function setView(view) {
 function connectAccount(email) {
   const normalizedEmail = email.trim().toLowerCase();
   if (normalizedEmail !== state.email) {
+    resetPriceHistory();
     state.watchlist = [];
     state.quotes = {};
   }
@@ -279,13 +282,71 @@ function renderWatchlist() {
   }
   marketBody.innerHTML = state.watchlist.map((symbol) => {
     const quote = state.quotes[symbol];
-    return `<tr><td>${tickerCell(symbol)}</td><td>${quote ? currency.format(quote.close) : '<span class="ticker-sub">Prezzo non disponibile</span>'}</td><td>${quote ? dateFormat.format(new Date(`${quote.price_date}T00:00:00`)) : "—"}</td><td><button class="text-button remove-watch" data-symbol="${escapeHtml(symbol)}">Rimuovi</button></td></tr>`;
+    return `<tr><td>${tickerCell(symbol)}</td><td>${quote ? currency.format(quote.close) : '<span class="ticker-sub">Prezzo non disponibile</span>'}</td><td>${quote ? dateFormat.format(new Date(`${quote.price_date}T00:00:00`)) : "—"}</td><td><div class="price-history-actions"><button class="button button-outline button-small show-price-history" type="button" data-history-symbol="${escapeHtml(symbol)}" aria-controls="price-history-panel" aria-label="Mostra lo storico di ${escapeHtml(symbol)}">Storico</button><button class="text-button remove-watch" data-symbol="${escapeHtml(symbol)}">Rimuovi</button></div></td></tr>`;
   }).join("");
   dashboardWatch.innerHTML = state.watchlist.slice(0, 4).map((symbol) => {
     const quote = state.quotes[symbol];
     return `<div class="watch-row"><div>${tickerCell(symbol, "Watchlist")}</div><div class="watch-price">${quote ? currency.format(quote.close) : "—"}<small>${quote ? dateFormat.format(new Date(`${quote.price_date}T00:00:00`)) : "prezzo non disponibile"}</small></div></div>`;
   }).join("");
   marketBody.querySelectorAll(".remove-watch").forEach((button) => button.addEventListener("click", () => removeWatch(button.dataset.symbol)));
+  marketBody.querySelectorAll(".show-price-history").forEach((button) => button.addEventListener("click", () => loadPriceHistory(button.dataset.historySymbol)));
+}
+
+function resetPriceHistory(restoreFocus = false) {
+  priceHistory.requestId++;
+  priceHistory.symbol = "";
+  el("price-history-title").textContent = "Storico giornaliero";
+  el("price-history-symbol").value = "";
+  el("price-history-body").innerHTML = '<tr><td colspan="6" class="empty-cell">Le quotazioni giornaliere del titolo appariranno qui.</td></tr>';
+  el("price-history-status").classList.remove("price-history-error");
+  el("price-history-status").textContent = "Inserisci un simbolo oppure scegli Storico dalla watchlist.";
+  el("reload-price-history").disabled = true;
+  if (restoreFocus) {
+    el("price-history-symbol").focus();
+  }
+}
+
+async function loadPriceHistory(symbol, { focus = true } = {}) {
+  const normalized = String(symbol || "").trim().toUpperCase();
+  if (!normalized) return;
+  const requestId = ++priceHistory.requestId;
+  priceHistory.symbol = normalized;
+  const panel = el("price-history-panel");
+  const body = el("price-history-body");
+  const status = el("price-history-status");
+  const reload = el("reload-price-history");
+  panel.hidden = false;
+  el("price-history-symbol").value = normalized;
+  el("price-history-title").textContent = `Storico giornaliero · ${normalized}`;
+  status.classList.remove("price-history-error");
+  status.textContent = "Caricamento delle quotazioni…";
+  body.innerHTML = '<tr><td colspan="6" class="empty-cell">Caricamento…</td></tr>';
+  reload.disabled = true;
+  if (focus) {
+    panel.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  try {
+    const records = await api(`${API.market}/prices/${encodeURIComponent(normalized)}/history`, {}, false);
+    if (requestId !== priceHistory.requestId) return;
+    if (!Array.isArray(records)) throw new Error("Impossibile leggere le quotazioni ricevute");
+    const rows = [...records].sort((a, b) => b.price_date.localeCompare(a.price_date));
+    const formatDate = (date) => dateFormat.format(new Date(`${date}T00:00:00`));
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="6" class="empty-cell">Nessuna quotazione disponibile.</td></tr>';
+      status.textContent = `Non sono ancora disponibili quotazioni per ${normalized}.`;
+      return;
+    }
+    body.innerHTML = rows.map((row) => `<tr><td>${escapeHtml(formatDate(row.price_date))}</td><td>${escapeHtml(currency.format(row.open))}</td><td>${escapeHtml(currency.format(row.high))}</td><td>${escapeHtml(currency.format(row.low))}</td><td>${escapeHtml(currency.format(row.close))}</td><td>${escapeHtml(volumeFormat.format(row.volume))}</td></tr>`).join("");
+    status.textContent = `${rows.length} ${rows.length === 1 ? "seduta" : "sedute"} · dal ${formatDate(rows[rows.length - 1].price_date)} al ${formatDate(rows[0].price_date)} · più recenti in alto`;
+  } catch (error) {
+    if (requestId !== priceHistory.requestId) return;
+    status.classList.add("price-history-error");
+    status.textContent = error.status === 404 ? `Non ci sono ancora quotazioni salvate per ${normalized}. Aggiungi il titolo alla watchlist per importare lo storico.` : `Non riesco a caricare lo storico: ${error.message}`;
+    body.innerHTML = '<tr><td colspan="6" class="empty-cell">Nessuna quotazione da mostrare.</td></tr>';
+  } finally {
+    if (requestId === priceHistory.requestId) reload.disabled = false;
+  }
 }
 
 async function renderDashboard() {
@@ -342,6 +403,7 @@ async function refreshPrices(button) {
     const result = await api(`${API.market}/prices/refresh`, { method: "POST" });
     const apiCall = cloneData(state.lastApiCall);
     await loadWatchlist();
+    if (priceHistory.symbol) await loadPriceHistory(priceHistory.symbol, { focus: false });
     recordOperation({ title: "Aggiornamento prezzi", handler: "services/market/app/main.py → refresh_now() → price_sync.refresh_watchlist() → save_records()", tables: "prices, sync_runs", before, after: { prices: cloneData(state.quotes), sync_run: result }, apiCalls: [apiCall] });
     showNotice(`Aggiornamento completato: ${result.symbols_ok ?? result.succeeded ?? ""} titoli aggiornati.`);
   } catch (error) {
@@ -531,6 +593,22 @@ el("featured-stocks-body").addEventListener("click", async (event) => {
 renderFeaturedStocks();
 el("watch-form").addEventListener("submit", async (event) => { event.preventDefault(); await addWatch(el("symbol-input").value, event.submitter); });
 el("refresh-watchlist").addEventListener("click", (event) => refreshPrices(event.currentTarget));
+el("reload-price-history").addEventListener("click", () => loadPriceHistory(priceHistory.symbol, { focus: false }));
+el("open-price-history").addEventListener("click", () => {
+  el("price-history-panel").scrollIntoView({ block: "start", behavior: "smooth" });
+  el("price-history-symbol").focus({ preventScroll: true });
+});
+el("price-history-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  await loadPriceHistory(el("price-history-symbol").value, { focus: false });
+});
+el("reset-price-history").addEventListener("click", () => resetPriceHistory(true));
+el("price-history-panel").addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    resetPriceHistory(true);
+  }
+});
 el("order-form").addEventListener("submit", async (event) => { event.preventDefault(); await placeOrder(el("submit-order")); });
 el("order-symbol").addEventListener("input", updateOrderPreview);
 el("order-quantity").addEventListener("input", updateOrderPreview);

@@ -203,3 +203,26 @@ def average(symbol: str, days: int = Query(30, ge=1, le=365)):
     if row["n"] == 0:
         raise HTTPException(404, "Prezzi non disponibili")
     return {"symbol": symbol.upper(), "observations": row["n"], "average_close": row["avg"]}
+
+
+# STORICO: restituisco ultima chiusura e media ===========================
+
+@app.get("/prices/{symbol}/history")
+def history(symbol: str):
+    symbol = symbol.strip().upper()
+
+    with connect() as c:
+        rows = c.execute(
+            """
+            SELECT symbol, price_date, open, high, low, close, volume
+            FROM prices
+            WHERE symbol=?
+            ORDER BY price_date
+            """,
+            (symbol,),
+        ).fetchall()
+
+    if not rows:
+        raise HTTPException(404, "Storico non disponibile")
+
+    return [dict(row) for row in rows]

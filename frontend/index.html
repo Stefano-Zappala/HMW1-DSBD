@@ -71,9 +71,30 @@
         </section>
 
         <section class="view" id="view-market">
-          <div class="welcome-row"><div><span class="eyebrow">DATI DI MERCATO</span><h2>Mercato e watchlist</h2><p>Aggiungi un simbolo per scaricare i prezzi recenti da Yahoo Finance.</p></div></div>
+          <div class="welcome-row"><div><span class="eyebrow">DATI DI MERCATO</span><h2>Mercato e watchlist</h2><p>Aggiungi un simbolo per scaricare i prezzi recenti da Yahoo Finance.</p></div><button class="button button-outline" id="open-price-history" type="button">Storico prezzi</button></div>
           <article class="panel add-symbol-panel"><form id="watch-form" class="watch-form"><div class="field grow"><label for="symbol-input">Simbolo azionario</label><input id="symbol-input" maxlength="12" placeholder="Es. AAPL" required /></div><button class="button" type="submit">＋ Aggiungi alla watchlist</button><button class="button button-outline" id="refresh-watchlist" type="button">Aggiorna prezzi</button></form><p class="helper-text">Il primo caricamento può richiedere qualche secondo mentre vengono scaricati i dati.</p></article>
           <article class="panel recent-panel"><div class="panel-heading"><div><span class="eyebrow">I TUOI TITOLI</span><h3>Watchlist</h3></div><span class="count-pill" id="watch-count">0 titoli</span></div><div class="table-wrap"><table><thead><tr><th>Titolo</th><th>Ultima chiusura</th><th>Data prezzo</th><th></th></tr></thead><tbody id="market-body"><tr><td colspan="4" class="empty-cell">Collega un account e aggiungi un simbolo.</td></tr></tbody></table></div></article>
+          <article class="panel recent-panel price-history-panel" id="price-history-panel" aria-labelledby="price-history-title" tabindex="-1">
+            <div class="panel-heading price-history-heading">
+              <div><span class="eyebrow">QUOTAZIONI OHLCV</span><h3 id="price-history-title">Storico giornaliero</h3></div>
+              <div class="price-history-actions">
+                <button class="button button-outline button-small" id="reload-price-history" type="button" disabled>Aggiorna storico</button>
+                <button class="text-button" id="reset-price-history" type="button">Svuota</button>
+              </div>
+            </div>
+            <form class="price-history-form" id="price-history-form">
+              <div class="field grow"><label for="price-history-symbol">Titolo da consultare</label><input id="price-history-symbol" maxlength="12" placeholder="Es. AAPL" required /></div>
+              <button class="button" type="submit">Mostra storico</button>
+            </form>
+            <p class="helper-text price-history-status" id="price-history-status" role="status" aria-live="polite">Inserisci un simbolo oppure scegli Storico dalla watchlist.</p>
+            <div class="table-wrap">
+              <table class="price-history-table" aria-label="Storico giornaliero OHLCV">
+                <thead><tr><th scope="col">Data</th><th scope="col">Apertura</th><th scope="col">Massimo</th><th scope="col">Minimo</th><th scope="col">Chiusura</th><th scope="col">Volume</th></tr></thead>
+                <tbody id="price-history-body"><tr><td colspan="6" class="empty-cell">Le quotazioni giornaliere del titolo appariranno qui.</td></tr></tbody>
+              </table>
+            </div>
+            <p class="helper-text">Prezzi in USD. Ogni riga rappresenta una giornata di borsa; il volume indica la quantità scambiata.</p>
+          </article>
           <article class="panel recent-panel">
             <div class="panel-heading"><h3>Titoli da esplorare</h3></div>
             <div class="table-wrap">

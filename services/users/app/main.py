@@ -2,7 +2,7 @@ import os, sqlite3
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-# In Docker il percorso arriva da Compose; fuori da Docker uso questo valore predefinito.
+
 DB=os.getenv("DATABASE_PATH","/data/users.db")
 app=FastAPI(title="Users service")
 
@@ -11,7 +11,7 @@ def connect():
     # Apro il database SQLite e preparo le righe per leggerle anche usando i nomi delle colonne.
     os.makedirs(os.path.dirname(DB),exist_ok=True)
     c=sqlite3.connect(DB); 
-    c.row_factory=sqlite3.Row;  #formattazione righe
+    c.row_factory=sqlite3.Row;  #formattazione righe EMAIL
     return c
 
 @app.on_event("startup")

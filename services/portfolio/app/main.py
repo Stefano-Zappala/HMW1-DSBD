@@ -49,6 +49,7 @@ def open_portfolio(x: Open):
 
     if user.status_code != 200:
         raise HTTPException(503, "Servizio utenti temporaneamente non disponibile")
+    
 
     #controllo nuovo account 
     with connect() as c:
