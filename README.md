@@ -6,7 +6,6 @@ Ogni nuovo portafoglio parte da **10.000 USD simulati**. Puoi creare una watchli
 
 ## Avvio rapido
 
-Servono **Docker con Docker Compose** e una connessione Internet per scaricare le immagini, le dipendenze e le quotazioni. Su Windows, avvia Docker Desktop prima di procedere.
 
 Apri un terminale ed esegui:
 
