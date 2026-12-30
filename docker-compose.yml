@@ -86,6 +86,32 @@ services:
     networks:
       - paper-trading
 
+
+#---------------------------------------------------------------------------------------------------------------------
+  postgres:
+    image: postgres:17.12
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Imposta POSTGRES_PASSWORD nel file .env}"
+      POSTGRES_DB: postgres
+      USERS_DB_PASSWORD: "${USERS_DB_PASSWORD:?Imposta USERS_DB_PASSWORD nel file .env}"
+      MARKET_DB_PASSWORD: "${MARKET_DB_PASSWORD:?Imposta MARKET_DB_PASSWORD nel file .env}"
+      ORDERS_DB_PASSWORD: "${ORDERS_DB_PASSWORD:?Imposta ORDERS_DB_PASSWORD nel file .env}"
+      PORTFOLIO_DB_PASSWORD: "${PORTFOLIO_DB_PASSWORD:?Imposta PORTFOLIO_DB_PASSWORD nel file .env}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks:
+      - paper-trading
+
+
+
+#---------------------------------------------------------------------------------------------------------------------
   # DASHBOARD: Nginx serve la pagina e inoltra le richieste alle API ===========
   web:
     build:
@@ -109,6 +135,7 @@ volumes:
   market-data:
   portfolio-data:
   orders-data:
+  postgres-data:
 
 networks:
   paper-trading:
