@@ -9,7 +9,7 @@ x-healthcheck: &service-healthcheck
   retries: 5
   start_period: 10s
 
-
+#=============================================================================================================
 services:
   users:
     build:
@@ -18,13 +18,23 @@ services:
         SERVICE_DIR: services/users
     ports:
       - "127.0.0.1:8001:8000"
+
     environment:
-      DATABASE_PATH: /data/users.db
-    volumes:
-      - users-data:/data
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: users_db
+      PGUSER: users_app
+      PGPASSWORD: "${USERS_DB_PASSWORD:?Imposta USERS_DB_PASSWORD nel file .env}"
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck: *service-healthcheck
     networks:
       - paper-trading
+
+
+
+
 
   market-data:
     build:
@@ -34,12 +44,22 @@ services:
     ports:
       - "127.0.0.1:8002:8000"
     environment:
-      DATABASE_PATH: /data/market_data.db
-    volumes:
-      - market-data:/data
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: market_db
+      PGUSER: market_app
+      PGPASSWORD: "${MARKET_DB_PASSWORD:?Imposta MARKET_DB_PASSWORD nel file .env}"
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck: *service-healthcheck
     networks:
       - paper-trading
+
+
+
+
+
 
   portfolio:
     build:
@@ -60,6 +80,11 @@ services:
         condition: service_healthy
     networks:
       - paper-trading
+
+
+
+
+
 
   orders:
     build:
@@ -87,7 +112,7 @@ services:
       - paper-trading
 
 
-#---------------------------------------------------------------------------------------------------------------------
+#=============================================================================================================
   postgres:
     image: postgres:17.12
     environment:
@@ -110,8 +135,7 @@ services:
       - paper-trading
 
 
-
-#---------------------------------------------------------------------------------------------------------------------
+#=============================================================================================================
   # DASHBOARD: Nginx serve la pagina e inoltra le richieste alle API ===========
   web:
     build:
@@ -129,6 +153,10 @@ services:
         condition: service_healthy
     networks:
       - paper-trading
+
+
+
+#=============================================================================================================      
 
 volumes:
   users-data:

@@ -4,3 +4,7 @@ uvicorn[standard]==0.34.0
 
 grpcio==1.68.1 # gRPC parla con portfolio;
 httpx==0.28.1 #permette lo scambio info chiamate 
+
+
+# Driver PostgreSQL per il servizio Users.
+psycopg[binary]==3.3.11

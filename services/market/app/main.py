@@ -88,7 +88,7 @@ def add_watch(item: Watch):
     if not email or "@" not in email:
         raise HTTPException(422, "Email non valida")
     with connect() as c:
-        exists = c.execute("SELECT 1 FROM watchlist WHERE email=? AND symbol=?", (email, symbol)).fetchone()
+        exists = c.execute("SELECT 1 FROM watchlist WHERE email = %s AND symbol = %s", (email, symbol)).fetchone()
     if exists:
         return {"email": email, "symbol": symbol, "added": False, "history_rows": 0, "message": "Titolo già presente nella watchlist"}
 
@@ -100,13 +100,23 @@ def add_watch(item: Watch):
         raise HTTPException(404, str(exc))
     except RuntimeError as exc:
         raise HTTPException(502, str(exc))
-    with connect() as c:
-        c.execute("INSERT OR IGNORE INTO watchlist(email,symbol) VALUES(?,?)", (email, symbol))
-        c.executemany(
-            """INSERT INTO prices(symbol,price_date,open,high,low,close,volume)
-            VALUES(?,?,?,?,?,?,?)
-            ON CONFLICT(symbol,price_date) DO UPDATE SET open=excluded.open,
-            high=excluded.high,low=excluded.low,close=excluded.close,volume=excluded.volume""",
+    # Watchlist e storico vengono salvati insieme, nella stessa transazione.
+    with connect() as c, c.cursor() as cursor:
+        cursor.execute(
+            """INSERT INTO watchlist (email, symbol) VALUES (%s, %s)
+            ON CONFLICT (email, symbol) DO NOTHING""",
+            (email, symbol),
+        )
+        # Un'altra richiesta potrebbe aver aggiunto il titolo durante il download.
+        if cursor.rowcount == 0:
+            return {"email": email, "symbol": symbol, "added": False, "history_rows": 0, "message": "Titolo già presente nella watchlist"}
+
+        cursor.executemany(
+            """INSERT INTO prices (symbol, price_date, open, high, low, close, volume)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (symbol, price_date) DO UPDATE SET
+                open = excluded.open, high = excluded.high, low = excluded.low,
+                close = excluded.close, volume = excluded.volume""",
             records,
         )
     return {"email": email, "symbol": symbol, "added": True, "history_rows": len(records)}
@@ -116,7 +126,7 @@ def add_watch(item: Watch):
 def get_watch(email: str):
     # Restituisco tutti i simboli seguiti dall'utente.
     with connect() as c:
-        rows = c.execute("SELECT symbol FROM watchlist WHERE email=? ORDER BY symbol", (email.lower(),)).fetchall()
+        rows = c.execute("SELECT symbol FROM watchlist WHERE email = %s ORDER BY symbol", (email.lower(),)).fetchall()
     return {"email": email.lower(), "symbols": [row["symbol"] for row in rows]}
 
 
@@ -125,7 +135,7 @@ def remove_watch(email: str, symbol: str):
     # Rimuovo un titolo dalla watchlist dell'utente senza cancellare i prezzi condivisi.
     with connect() as c:
         cursor = c.execute(
-            "DELETE FROM watchlist WHERE email=? AND symbol=?",
+            "DELETE FROM watchlist WHERE email = %s AND symbol = %s",
             (email.strip().lower(), symbol.strip().upper()),
         )
     if cursor.rowcount == 0:
@@ -144,7 +154,7 @@ def save_manual_price(p: Price):
     if p.high < max(p.open, p.close, p.low) or p.low > min(p.open, p.close, p.high):
         raise HTTPException(422, "Valori OHLC incoerenti")
     symbol = p.symbol.strip().upper()
-    record = (symbol, p.price_date.isoformat(), p.open, p.high, p.low, p.close, p.volume)
+    record = (symbol, p.price_date, p.open, p.high, p.low, p.close, p.volume)
     save_records([record])
     return {"symbol": symbol, "price_date": p.price_date.isoformat(), "close": p.close, "source": "manual"}
 
@@ -192,8 +202,8 @@ def latest(symbol: str):
     _, end = market_price_dates()
     with connect() as c:
         row = c.execute(
-            "SELECT * FROM prices WHERE symbol=? AND price_date < ? ORDER BY price_date DESC LIMIT 1",
-            (symbol.upper(), end.isoformat()),
+            "SELECT * FROM prices WHERE symbol = %s AND price_date < %s ORDER BY price_date DESC LIMIT 1",
+            (symbol.upper(), end),
         ).fetchone()
     if row is None:
         raise HTTPException(404, "Prezzo non disponibile")
@@ -207,10 +217,10 @@ def average(symbol: str, days: int = Query(30, ge=1, le=365)):
     with connect() as c:
         row = c.execute(
             """SELECT AVG(close) AS avg, COUNT(*) AS n FROM (
-                SELECT close FROM prices WHERE symbol=? AND price_date < ?
-                ORDER BY price_date DESC LIMIT ?
-            )""",
-            (symbol.upper(), end.isoformat(), days),
+                SELECT close FROM prices WHERE symbol = %s AND price_date < %s
+                ORDER BY price_date DESC LIMIT %s
+            ) AS recent_prices""",
+            (symbol.upper(), end, days),
         ).fetchone()
     if row["n"] == 0:
         raise HTTPException(404, "Prezzi non disponibili")
@@ -229,10 +239,10 @@ def history(symbol: str):
             """
             SELECT symbol, price_date, open, high, low, close, volume
             FROM prices
-            WHERE symbol=? AND price_date < ?
+            WHERE symbol = %s AND price_date < %s
             ORDER BY price_date
             """,
-            (symbol, end.isoformat()),
+            (symbol, end),
         ).fetchall()
 
     if not rows:

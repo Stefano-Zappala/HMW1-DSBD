@@ -1,23 +1,23 @@
-import os, sqlite3
+import psycopg
+from psycopg.rows import dict_row
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 
-DB=os.getenv("DATABASE_PATH","/data/users.db")
 app=FastAPI(title="Users service")
 
 
 def connect():
-    # Apro il database SQLite e preparo le righe per leggerle anche usando i nomi delle colonne.
-    os.makedirs(os.path.dirname(DB),exist_ok=True)
-    c=sqlite3.connect(DB); 
-    c.row_factory=sqlite3.Row;  #formattazione righe EMAIL
-    return c
+    return psycopg.connect(row_factory=dict_row, connect_timeout=2)
 
 @app.on_event("startup")
 def init():
     # Creo la tabella al primo avvio, senza cancellare gli utenti già registrati.
-    with connect() as c: c.execute("CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY)")
+    with connect() as c:
+        # Una replica alla volta crea la tabella. Il lock termina con la transazione.
+        c.execute("SELECT pg_advisory_xact_lock(1)")
+        c.execute("CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY)")
 
 
 # Questo modello descrive il JSON che accetto quando si registra un utente.
@@ -25,9 +25,19 @@ class User(BaseModel): email:str
 
 
 @app.get("/health")
-# conttrollo risposta container 
-def health(): return {"status":"ok","service":"users"}
+def health():
+    return {"status": "ok", "service": "users"}
 
+
+@app.get("/ready")
+def ready():
+    # Una tabella vuota è valida. Controllo l'accesso senza leggere le email.
+    try:
+        with connect() as c:
+            c.execute("SELECT 1 FROM users LIMIT 1")
+    except psycopg.Error:
+        raise HTTPException(503, "Database Users non disponibile")
+    return {"status": "ready", "service": "users"}
 
 
 #POST==========================================================================================================
@@ -38,8 +48,8 @@ def create_user(u:User):
     if "@" not in email: raise HTTPException(422,"Email non valida inserisci @")
     try:
         # L'email è chiave primaria, quindi il database rifiuta i duplicati.
-        with connect() as c: c.execute("INSERT INTO users VALUES (?)",(email,))
-    except sqlite3.IntegrityError: raise HTTPException(409,"Utente già registrato")
+        with connect() as c: c.execute("INSERT INTO users (email) VALUES (%s)",(email,))
+    except psycopg.errors.UniqueViolation: raise HTTPException(409,"Utente già registrato")
     return {"email":email}
 
 
@@ -55,7 +65,7 @@ def list_users():
 @app.get("/users/{email}")
 def get_user(email:str):
     # Restituisco 404 se l'utente cercato non è registrato.
-    with connect() as c: row=c.execute("SELECT email FROM users WHERE email=?",(email.lower(),)).fetchone()
+    with connect() as c: row=c.execute("SELECT email FROM users WHERE email = %s",(email.lower(),)).fetchone()
     if row is None: raise HTTPException(404,"Utente non trovato")
     return dict(row)
 
@@ -63,5 +73,5 @@ def get_user(email:str):
 @app.delete("/users/{email}",status_code=204)
 def delete_user(email:str):
     # La risposta 204 indica che la cancellazione è riuscita senza restituire un contenuto.
-    with connect() as c: cur=c.execute("DELETE FROM users WHERE email=?",(email.lower(),))
+    with connect() as c: cur=c.execute("DELETE FROM users WHERE email = %s",(email.lower(),))
     if cur.rowcount==0: raise HTTPException(404,"Utente non trovato")

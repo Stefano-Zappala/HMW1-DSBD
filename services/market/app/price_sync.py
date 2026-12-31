@@ -1,4 +1,4 @@
-# IMPORT: fonte delle quotazioni e funzioni SQLite ============================
+# IMPORT: fonte delle quotazioni e funzioni PostgreSQL ============================
 
 import math
 from datetime import date, datetime, time, timedelta, timezone
@@ -40,7 +40,7 @@ def download_prices(symbol: str, start: date, end: date) -> list[tuple]:
     if history is None or history.empty:
         raise ValueError(f"Yahoo Finance non ha restituito prezzi per {symbol} nell'intervallo richiesto")
 
-    # Converto ogni riga Pandas in una tupla che SQLite può salvare.
+    # Passo a PostgreSQL un oggetto date per la colonna price_date di tipo DATE.
     records = []
     for timestamp, row in history.iterrows():
         try:
@@ -56,7 +56,7 @@ def download_prices(symbol: str, start: date, end: date) -> list[tuple]:
             opened, high, low, close = values
             if high < max(opened, close, low) or low > min(opened, close, high):
                 continue
-            records.append((symbol, price_date.isoformat(), opened, high, low, close, volume))
+            records.append((symbol, price_date, opened, high, low, close, volume))
         except (KeyError, TypeError, ValueError, OverflowError):
             continue
 

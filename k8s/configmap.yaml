@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: users-config
+  namespace: dsbd
+data:
+  # Le due repliche usano lo stesso database tramite il DNS del Service.
+  PGHOST: postgres
+  PGPORT: "5432"
+  PGDATABASE: users_db
+  PGUSER: users_app
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: market-data-config
+  namespace: dsbd
+data:
+  PGHOST: postgres
+  PGPORT: "5432"
+  PGDATABASE: market_db
+  PGUSER: market_app

@@ -1,0 +1,80 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: market-data
+  namespace: dsbd
+spec:
+  type: ClusterIP
+  selector:
+    app: market-data
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: market-data
+  namespace: dsbd
+spec:
+  replicas: 1
+  # Evito di eseguire due scheduler contemporaneamente durante gli aggiornamenti.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: market-data
+  template:
+    metadata:
+      labels:
+        app: market-data
+    spec:
+      dnsConfig:
+        options:
+          - name: timeout
+            value: "1"
+          - name: attempts
+            value: "1"
+      containers:
+        - name: market-data
+          # Prima del deployment caricare l'immagine nel cluster con kind.
+          image: hmw2-market-data:1.0
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: market-data-config
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: MARKET_DB_PASSWORD
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            # Verifico il database locale senza interrogare Yahoo Finance.
+            exec:
+              command:
+                - python
+                - -c
+                - |
+                  from app.database import connect
+                  with connect() as db:
+                      db.execute("SELECT 1 FROM prices LIMIT 1")
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 1
